@@ -6,6 +6,7 @@ if(!Array.isArray(data.quotes))data.quotes=[];
 if(!Array.isArray(data.stockItems))data.stockItems=[];
 if(!Array.isArray(data.queue))data.queue=[];
 let page='home',modal=null, editId=null,saleSort='newest',salesChartDays=7,selectedChartDate=null,photoDraft='',photoBusy=false,stockDraft=null,stockQuantity=1,selectedSaleId=null,queueMode='custom';
+let queueSort='colour'; const queueSelected=new Set();
 const $=s=>document.querySelector(s);
 const id=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random());
 const n=v=>Math.max(0,Number(v)||0),money=v=>new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD'}).format(Number(v)||0);
@@ -142,32 +143,17 @@ if(page==='product-sales'){
 }
 if(page==='quotes')body='<div class="heading">'+button('＋ New quote','quote')+'</div>'+quoteRows();
 if(page==='queue'){
- const statuses=[['active','To print'],['ready','Ready for pickup / postage'],['fulfilled','Completed']];
- body='<div class="heading"><h1>Print queue</h1>'+button('＋ Add to queue','queue-new')+'</div>'+
- statuses.map(([status,label])=>{
-   const items=data.queue.filter(q=>queueSection(q)===status);
-   if(!items.length&&status!=='active')return '';
-   const rows=items.map((q,i)=>{
-     const p=product(q.productId),src=photoSrc(p),colour=spool(q.spoolId);
-     const stages=['todo','printing','done','fulfilled'],level=Math.max(0,stages.indexOf(q.status));
-     const checks=['Printing','Printed','Posted / picked up'].map((label,i)=>'<label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer"><input type="checkbox" style="width:18px;height:18px;accent-color:currentColor" data-queue-check="'+esc(q.id)+'" data-stage="'+(i+1)+'" '+(level>=i+1?'checked':'')+'>'+label+'</label>').join('');
-     return '<article class="queue-item"><div class="queue-main">'+
-      (src?'<img class="queue-thumb" src="'+src+'" alt="">':'')+
-      '<div class="flexgrow"><div class="item-title">'+esc(p?.name||q.name)+' <span class="queue-qty">× '+n(q.quantity)+'</span></div>'+
-      (q.customer?'<div class="item-sub">For '+esc(q.customer)+'</div>':'')+(saleAttribution(q)?'<div class="item-sub">'+esc(saleAttribution(q))+'</div>':'')+
-      (q.colorName||colour?'<div class="queue-colour"><span class="queue-dot" style="background:'+esc(colour?.color||'#a7a7a7')+'"></span>'+esc(q.colorName||colour?.colorName||'')+'</div>':'')+
-      (q.notes?'<p class="queue-notes">'+esc(q.notes)+'</p>':'')+'</div></div>'+
-      '<div class="queue-actions" style="flex-wrap:wrap;justify-content:space-between"><div style="display:flex;flex-wrap:wrap;gap:12px">'+checks+'</div>'+
-      '<details class="queue-menu"><summary aria-label="More actions for '+esc(p?.name||q.name)+'">⋯</summary><div>'+
-      button('Edit','queue-edit:'+q.id,'light small')+
-      (i>0?button('Move up','queue-move:'+q.id+':up','light small'):'')+
-      (i<items.length-1?button('Move down','queue-move:'+q.id+':down','light small'):'')+
-      button('Delete','queue-delete:'+q.id,'light small')+'</div></details></div></article>';
-   }).join('');
-   if(status==='fulfilled')return '<details class="section-disclosure completed-queue"><summary>Completed · '+items.length+'</summary>'+rows+'</details>';
-
-   return '<section class="panel queue-section"><div class="row"><h3>'+label+'</h3><span class="pill"'+(status==='ready'?' style="background:#dcefe3;color:#17603a"':'')+'>'+items.length+'</span></div>'+(rows||'<p class="chart-empty">Nothing waiting to print.</p>')+'</section>';
- }).join('');
+ const active=data.queue.filter(q=>queueSection(q)==='active'), ready=data.queue.filter(q=>queueSection(q)==='ready'), complete=data.queue.filter(q=>queueSection(q)==='fulfilled');
+ const qty=items=>items.reduce((sum,q)=>sum+n(q.quantity),0);
+ const colourKey=q=>{const f=spool(q.spoolId);return f? [f.colorName,f.material,f.brand,f.color].join(' · '):q.colorName?'Unknown material · '+q.colorName:'Unassigned'};
+ const productKey=q=>product(q.productId)?.name||q.name||'Custom';
+ const row=q=>{const f=spool(q.spoolId),p=product(q.productId),level=['todo','printing','done','fulfilled'].indexOf(q.status),idx=active.indexOf(q);
+ const checks=['Printing','Printed','Posted / picked up'].map((label,i)=>'<label style="display:inline-flex;align-items:center;gap:5px;font-size:12px"><input type="checkbox" data-queue-check="'+esc(q.id)+'" data-stage="'+(i+1)+'" '+(level>=i+1?'checked':'')+'>'+label+'</label>').join(' ');
+ return '<article style="padding:9px 0;border-bottom:1px solid #8882"><div style="display:flex;align-items:center;gap:8px">'+(queueSection(q)==='active'?'<input aria-label="Select for batch" type="checkbox" data-qselect="'+esc(q.id)+'" '+(queueSelected.has(q.id)?'checked':'')+'>':'')+'<span class="queue-dot" style="background:'+esc(f?.color||'#aaa')+';flex-shrink:0"></span><div class="flexgrow" style="min-width:0"><div class="item-title" style="font-size:14px">'+esc(productKey(q))+' <span class="queue-qty">× '+n(q.quantity)+'</span></div><div class="item-sub">'+esc([f?.colorName||q.colorName||'No colour',q.customer,q.status==='printing'?'Printing':''].filter(Boolean).join(' · '))+'</div></div>'+(idx>=0&&queueSort==='manual'?'<div style="display:flex;gap:3px">'+(idx>0?button('↑','queue-move:'+q.id+':up','light small'):'')+(idx<active.length-1?button('↓','queue-move:'+q.id+':down','light small'):'')+'</div>':'')+(q.status==='todo'?button('Start','queue-status:'+q.id+':printing','light small'):q.status==='printing'?button('Printed','queue-status:'+q.id+':done','light small'):q.status==='done'?button('Sent','queue-status:'+q.id+':fulfilled','light small'):'')+'</div><details style="margin-left:24px;font-size:12px"><summary style="cursor:pointer;opacity:.75">Details</summary><div style="padding:8px 0;display:flex;flex-wrap:wrap;gap:8px">'+checks+(saleAttribution(q)?'<span>'+esc(saleAttribution(q))+'</span>':'')+(q.notes?'<span>'+esc(q.notes)+'</span>':'')+button('Edit','queue-edit:'+q.id,'light small')+button('Delete','queue-delete:'+q.id,'light small')+(idx>=0?button(q.priority?'Remove priority':'Prioritise','queue-priority:'+q.id,'light small'):'')+'</div></details></article>'};
+ const groups=new Map();const sorted=queueSort==='manual'?active:[...active].sort((a,b)=>Number(!!b.priority)-Number(!!a.priority));
+ for(const q of sorted){const key=queueSort==='manual'?'':q.priority?'Priority':queueSort==='colour'?colourKey(q):productKey(q);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(q)}
+ const selected=active.filter(q=>queueSelected.has(q.id));
+ body='<div class="heading"><h1>Print queue</h1>'+button('＋ Add','queue-new')+'</div><section class="panel"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center"><div><strong>'+qty(active.filter(q=>q.status!=='printing'))+'</strong><div class="item-sub">To print</div></div><div><strong>'+qty(active.filter(q=>q.status==='printing'))+'</strong><div class="item-sub">Printing</div></div><div><strong>'+qty(ready)+'</strong><div class="item-sub">Ready</div></div></div></section><section class="panel"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">'+[['manual','Manual'],['colour','By colour'],['product','By product']].map(([k,label])=>button(label,'queue-sort:'+k,queueSort===k?'small':'light small')).join('')+'</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'+button('Suggest batches','queue-sort:colour','light small')+(selected.length?button('Start '+qty(selected),'queue-batch:printing','small')+button('Printed '+qty(selected),'queue-batch:done','light small')+button('Clear','queue-batch:clear','light small'):'')+'</div>'+([...groups].map(([key,items])=>(key?'<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 0"><strong style="font-size:13px">'+esc(key)+'</strong>'+button('Select '+qty(items),'queue-selectgroup:'+active.indexOf(items[0]),'light small')+'</div>':'')+items.map(row).join('')).join('')||'<p class="chart-empty">Nothing waiting to print.</p>')+(queueSort==='colour'?'<p class="hint">Grouped by matching filament. Check plate capacity in Bambu Studio.</p>':'')+'</section>'+(ready.length?'<section class="panel"><h3>Ready for pickup / postage · '+qty(ready)+'</h3>'+ready.map(row).join('')+'</section>':'')+(complete.length?'<details class="section-disclosure completed-queue"><summary>Completed · '+qty(complete)+'</summary>'+complete.map(row).join('')+'</details>':'');
 }
 if(page==='stock'){
 const batches=groupedStock(),count=batches.reduce((sum,b)=>sum+b.quantity,0),cost=batches.reduce((sum,b)=>sum+b.totalCost,0),potential=batches.reduce((sum,b)=>sum+b.quantity*n(product(b.productId)?.price),0),packing=count*n(data.settings.packaging),estimated=potential-cost-packing;
@@ -374,9 +360,13 @@ document.addEventListener('click',e=>{if(modal==='quote'&&e.target.closest('[dat
 document.addEventListener('click',e=>{const act=e.target.closest('[data-act]')?.dataset.act;if(!act)return;const match=/^(quote-decline|quote-reopen|quote-delete):(.+)$/.exec(act);if(match){e.preventDefault();e.stopImmediatePropagation();changeQuoteStatus(match[1],match[2])}},true);
 document.addEventListener('click',e=>{
 const act=e.target.closest('[data-act]')?.dataset.act;
-if(!act||!/^queue-(new|custom|product|edit:|status:|move:|delete:)/.test(act))return;
+if(!act||!/^queue-(new|custom|product|edit:|status:|move:|delete:|sort:|batch:|selectgroup:|priority:)/.test(act))return;
 e.preventDefault();e.stopImmediatePropagation();
-if(act==='queue-new'){modal='queue-pick';editId=null}
+if(act.startsWith('queue-sort:')){queueSort=act.split(':')[1];render();return}
+else if(act.startsWith('queue-priority:')){const q=data.queue.find(x=>x.id===act.slice(15));if(q){q.priority=!q.priority;save()}return}
+else if(act.startsWith('queue-batch:')){const stage=act.split(':')[1];if(stage!=='clear'){for(const q of data.queue)if(queueSelected.has(q.id)&&queueSection(q)==='active'&&(stage==='done'||q.status==='todo'))q.status=stage}queueSelected.clear();save();return}
+else if(act.startsWith('queue-selectgroup:')){const active=data.queue.filter(q=>queueSection(q)==='active'),target=active[Number(act.split(':')[1])];if(!target)return;const key=q=>{const f=spool(q.spoolId);return q.priority?'Priority':queueSort==='product'?(product(q.productId)?.name||q.name||'Custom'):f?[f.colorName,f.material,f.brand,f.color].join(' · '):q.colorName?'Unknown material · '+q.colorName:'Unassigned'};const group=active.filter(q=>key(q)===key(target));const all=group.every(q=>queueSelected.has(q.id));for(const q of group)all?queueSelected.delete(q.id):queueSelected.add(q.id);render();return}
+else if(act==='queue-new'){modal='queue-pick';editId=null}
 else if(act==='queue-custom'||act==='queue-product'){queueMode=act==='queue-product'?'product':'custom';editId=null;modal='queue-editor'}
 else if(act.startsWith('queue-edit:')){editId=act.slice(11);modal='queue-editor'}
 else if(act.startsWith('queue-status:')){const [,qid,status]=act.split(':'),q=data.queue.find(x=>x.id===qid);if(q&&['todo','printing','done','fulfilled'].includes(status)){q.status=status;save();return}}
@@ -390,7 +380,7 @@ e.preventDefault();e.stopImmediatePropagation();
 const f=Object.fromEntries(new FormData(e.target)),quantity=Number(f.quantity),old=data.queue.find(x=>x.id===editId),mode=old?.mode||queueMode;
 if(!Number.isInteger(quantity)||quantity<1||quantity>9999)return alert('Enter a quantity between 1 and 9999.');
 const p=mode==='product'?product(f.productId):null,name=p?.name||String(f.name||'').trim();if(!name)return alert('Give this print a name.');
-const s=spool(f.spoolId),item={...readSaleAttribution(),id:old?.id||id(),mode,productId:p?.id||null,name,quantity,spoolId:s?.id||'',colorName:s?.colorName||'',customer:String(f.customer||'').trim(),notes:String(f.notes||'').trim(),status:old?.status||'todo',created:old?.created||today()};
+const s=spool(f.spoolId),item={...readSaleAttribution(),id:old?.id||id(),mode,productId:p?.id||null,name,quantity,spoolId:s?.id||'',colorName:s?.colorName||'',customer:String(f.customer||'').trim(),notes:String(f.notes||'').trim(),priority:!!old?.priority,status:old?.status||'todo',created:old?.created||today()};
 if(old)data.queue=data.queue.map(x=>x.id===old.id?item:x);else data.queue.push(item);
 modal=null;editId=null;save();
 },true);
@@ -410,7 +400,7 @@ document.addEventListener('click',e=>{
 },true);
 render();
 
- document.addEventListener('change',e=>{const input=e.target;if(!input.matches('input[data-queue-check]'))return;const q=data.queue.find(x=>x.id===input.dataset.queueCheck),stage=Number(input.dataset.stage);if(!q||stage<1||stage>3)return;q.status=['todo','printing','done','fulfilled'][input.checked?stage:stage-1];save()});
+ document.addEventListener('change',e=>{const input=e.target;if(input.matches('input[data-qselect]')){input.checked?queueSelected.add(input.dataset.qselect):queueSelected.delete(input.dataset.qselect);render();return}if(!input.matches('input[data-queue-check]'))return;const q=data.queue.find(x=>x.id===input.dataset.queueCheck),stage=Number(input.dataset.stage);if(!q||stage<1||stage>3)return;q.status=['todo','printing','done','fulfilled'][input.checked?stage:stage-1];save()});
 
 // Rename independently of pricing, filament defaults and other product fields.
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="rename-product:"]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const p=product(b.dataset.act.slice('rename-product:'.length));if(!p)return;const input=window.prompt('Product name',p.name);if(input===null)return;const name=input.trim();if(!name)return alert('Enter a product name.');if(name===p.name)return;p.name=name;for(const record of [...data.sales,...data.stockItems])if(record.productId===p.id)record.productName=name;for(const q of data.queue)if(q.productId===p.id)q.name=name;save()},true);
