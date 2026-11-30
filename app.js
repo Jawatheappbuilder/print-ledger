@@ -100,6 +100,8 @@ function sortedSales(){return data.sales.map((sale,index)=>({sale,index})).sort(
 const button=(label,action,cls='secondary')=>'<button type="button" class="btn '+cls+'" data-act="'+action+'">'+label+'</button>';
 const card=(label,value,color='')=>'<div class="card"><div class="metric-name">'+label+'</div><div class="metric '+color+'">'+value+'</div></div>';
 function render(){
+const isPrinting=data.queue.some(q=>q.status==='printing');
+document.documentElement.dataset.printing=String(isPrinting);
 const title={home:'Your creative business',products:'Your products',stock:'Ready to sell',queue:'Print Queue',quotes:'Your quotes',sales:'Sales history','product-sales':'Product sales',filament:'Your colours'}[page];
 let body='';
 if(page==='home'){
@@ -175,7 +177,7 @@ const sectionNav=catalogue
  ?'<div class="section-toolbar">'+switcher([['products','Catalogue'],['stock','Ready to sell']],page)+'<button class="text-link" data-page="'+(page==='filament'?'products':'filament')+'">'+(page==='filament'?'Back to catalogue':'Filament →')+'</button></div>'
  :selling&&page!=='product-sales'?switcher([['sales','Sales'],['quotes','Quotes']],page):'';
 const heading=['home','queue','stock','product-sales'].includes(page)?'':'<div class="heading"><h1>'+title+'</h1></div>';
-$('#app').innerHTML='<main class="shell"><header class="header"><div class="brand"><div class="mark" aria-hidden="true">P</div><strong>Print Ledger</strong></div><button class="btn light small settings-trigger" data-act="settings" aria-label="Settings">⚙</button></header>'+
+$('#app').innerHTML='<main class="shell"><header class="header"><div class="brand"><div class="mark" aria-hidden="true">P</div><strong>Print Ledger</strong>'+(isPrinting?'<span class="printing-indicator" role="status">Printing</span>':'')+'</div><button class="btn light small settings-trigger" data-act="settings" aria-label="Settings">⚙</button></header>'+
  sectionNav+heading+body+'</main><nav class="nav" aria-label="Main navigation">'+
  [['home','⌂','Home'],['queue','☷','Queue'],['products','▣','Products'],['sales','＄','Sales']].map(([key,icon,label])=>
  '<button data-page="'+key+'"'+(activeTab===key?' class="active" aria-current="page"':'')+'><span aria-hidden="true">'+icon+'</span>'+label+'</button>').join('')+'</nav>'+(modal?dialogHTML():'');
