@@ -115,3 +115,20 @@
 .compact-queue-item.queue-printing { background:#fff4dc; border-radius:9px; border-left:3px solid #b45309; padding:7px 8px !important; margin:2px 0; }
 .queue-printing .item-sub { color:#92400e; }
 .queue-printing input[type="checkbox"] { accent-color:#b45309 !important; }
+
+/* Business insight period controls and cost breakdown */
+.insight-panel{margin-top:14px;padding:18px}
+.insight-period{display:flex;gap:3px;background:#f0f2ee;padding:4px;border-radius:12px;margin:14px 0}
+.insight-period button{flex:1;min-width:0;border:0;background:transparent;color:#56645e;font-size:12px;font-weight:700;padding:9px 2px;border-radius:9px}
+.insight-period button[aria-pressed=true]{background:white;color:#2854d5;box-shadow:0 1px 4px #0001}
+.insight-metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.insight-metrics small{display:block;color:#65736b;font-size:11px;line-height:1.4}
+.insight-metrics strong{display:block;font-size:clamp(20px,5vw,30px);letter-spacing:-.05em;overflow-wrap:anywhere;margin:5px 0}
+.insight-up{color:#26734e!important}.insight-down{color:#a33b30!important}
+.insight-chart{display:flex;gap:5px;justify-content:space-around;margin:10px 0}
+.insight-col{flex:1;min-width:0;text-align:center}
+.insight-bars{height:176px;display:flex;align-items:flex-end;justify-content:center;gap:3px;position:relative;padding-bottom:88px;background:linear-gradient(to bottom,transparent 49.5%,#e1e5e1 50%,transparent 50.5%)}
+.insight-bars span{width:38%;max-width:22px;border-radius:4px 4px 2px 2px}.ig-revenue{background:#547ed1}.ig-profit{background:#398568}.ig-loss{background:#b84b42}
+.insight-col small{font-size:10px;color:#68766e}
+.insight-cost-track{display:flex;overflow:hidden;height:14px;border-radius:7px;margin:15px 0}
+.insight-cost-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #f0f1ee;font-size:12px}.insight-cost-row>span{width:10px;height:10px;flex:none;border-radius:3px}.insight-cost-row>div{flex:1}.insight-cost-row strong{white-space:nowrap}
