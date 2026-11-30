@@ -111,14 +111,7 @@
 .daily-revenue-date { font-size: 9px; color: #9aa49c; font-variant-numeric: tabular-nums; }
 .daily-revenue-foot { display: flex; justify-content: space-between; color: #87928c; font-size: 11px; margin-top: 11px; }
 
-/* Active production accent: status colours and revenue remain independent. */
-:root[data-printing="true"] .mark { background:#b45309; box-shadow:0 7px 20px #b453092e; }
-:root[data-printing="true"] .btn:not(.light):not(.danger) { background:#b45309; color:#fff; }
-:root[data-printing="true"] .nav button.active { color:#92400e; background:#fef3c7; }
-:root[data-printing="true"] .section-switch button[aria-current],
-:root[data-printing="true"] .intro em { color:#92400e; }
-:root[data-printing="true"] input:focus,
-:root[data-printing="true"] select:focus { border-color:#b45309; box-shadow:0 0 0 3px #fef3c7; }
-:root[data-printing="true"] input[type="checkbox"] { accent-color:#b45309; }
-.printing-indicator { display:inline-flex; align-items:center; gap:5px; color:#92400e; font-size:11px; font-weight:750; margin-left:6px; white-space:nowrap; }
-.printing-indicator::before { content:''; width:7px; height:7px; border-radius:50%; background:#b45309; }
+/* Only actively printing queue rows receive the amber accent. */
+.compact-queue-item.queue-printing { background:#fff4dc; border-radius:9px; border-left:3px solid #b45309; padding:7px 8px !important; margin:2px 0; }
+.queue-printing .item-sub { color:#92400e; }
+.queue-printing input[type="checkbox"] { accent-color:#b45309 !important; }
